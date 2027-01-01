@@ -42,7 +42,9 @@ File: `db/neon/migrations/0001_initial_schema.sql`
 
 | Table | Purpose | Compatibility notes |
 |---|---|---|
-| `admin_users` | Map a verified Neon Auth subject to application role | No fake administrator is seeded. Role is checked by Express on every protected request. |
+| `admin_users` | Administrator identity and application role | No fake administrator is seeded. Email remains optional because the current first-run setup asks only for a password. |
+| `admin_credentials` | Existing scrypt password hash for the single administrator | Preserves current setup/login/password-change behaviour; plaintext passwords are never stored. |
+| `admin_sessions` | Durable session IDs, expiry and revocation | Preserves the in-memory bearer-token frontend contract while making sessions survive process restarts and allowing cross-process logout/revocation. |
 | `site_content` | Singleton row with the complete current SiteContent field set | Column names map directly from current camelCase fields; API continues returning camelCase. |
 | `media_assets` | Object metadata: bucket, key, kind, MIME type, original filename, size, checksum | File bytes stay in Object Storage; only metadata and object keys live in Postgres. |
 | `media_slots` | The nine fixed media slots and all focal/zoom/default metadata | Retains existing slot IDs, URL/default URL and uploaded flag. |
@@ -54,16 +56,16 @@ The SQL is additive and intended for a fresh isolated branch. It does not drop, 
 
 ## 4. Authentication decision
 
-The current app has a single-administrator password setup/login flow and in-memory bearer sessions. Neon Auth is **not currently enabled** on the project's main branch, so this plan does not assume it is already available.
+**Use the existing website's password-based administrator flow, backed by durable PostgreSQL records. Do not introduce Neon Auth in this migration.** Neon Auth is not enabled on the project's main branch, and changing identity providers would add unnecessary setup and risk changing the current administrator experience.
 
-Recommended implementation:
-1. Provision Neon Auth on the isolated development branch after confirming the project's free-tier availability and settings.
-2. Keep the current administrator console experience, but replace the fragile in-memory token with verified Neon Auth sessions.
-3. Add the first verified auth subject to `admin_users` through a server-only bootstrap procedure; never allow public signup or client-controlled role assignment.
-4. Express verifies the session token and then checks the corresponding `admin_users.role` on every admin route.
-5. Keep a deliberate recovery procedure for the organisation owner. Do not seed a default password or expose a setup endpoint that can be claimed by an arbitrary visitor.
+- `admin_credentials` stores only the existing Node scrypt hash and timestamps. It never stores plaintext passwords.
+- `admin_sessions` stores a session UUID, administrator ID, expiry and revocation time. The signed bearer token remains in browser memory as it does today; Express verifies its signature and checks the session UUID against PostgreSQL on every protected request.
+- The first-run setup route remains available only while no credential exists. The bootstrap must be protected by a one-time deployment setup secret or an equivalent owner-controlled provisioning step, so an arbitrary visitor cannot claim the administrator account.
+- Password changes revoke all active sessions and issue a fresh session to the current administrator, matching the existing flow.
+- Login/setup rate limiting must move out of process memory (for example, a small PostgreSQL-backed attempt window) before production. The current process-local limiter is not sufficient across restarts or multiple instances.
+- Keep a persistent high-entropy `SESSION_SECRET` in Render server-side environment settings. Never generate a new secret on every process start and never expose it to Vite/browser variables.
 
-If Neon Auth cannot meet the required no-cost or UX constraints, pause and review a server-side password + persistent session alternative before implementation. Do not silently switch auth models.
+This preserves the existing single-admin console experience without adding a new auth provider or requiring an email address that the current setup form does not collect.
 
 ## 5. Media storage decision
 
@@ -93,11 +95,11 @@ Neon Object Storage is currently reported as enabled/available on the project's 
 
 ## 7. Implementation sequence
 
-1. **Migration review:** confirm table/field mapping and auth choice. No primary-branch writes.
+1. **Migration review:** confirm table/field mapping and password/session persistence design. No primary-branch writes.
 2. **Isolated Neon branch:** create a child branch from the project's main branch; apply this migration only after approval. Verify tables, constraints and indexes.
 3. **Seed and parity tests:** seed the existing defaults idempotently; compare the resulting public payload against the current default payload.
 4. **Backend repository layer:** replace JSON-file persistence with parameterised PostgreSQL queries and transactions. Keep the API route/response contract.
-5. **Authentication:** provision/configure the chosen auth mechanism on the isolated branch; verify identity, role mapping, session restoration, logout, expiry and unauthorised access.
+5. **Authentication:** wire the current password setup/login/logout/change-password routes to scrypt credential storage and persistent sessions; verify bootstrap protection, role checks, session restoration, logout, expiry, password-change revocation and unauthorised access.
 6. **Object storage:** verify bucket availability and credentials; migrate upload/delete/read flows and audio byte-range support.
 7. **Regression tests:** run every route in the compatibility map, including validation failures, unauthorized access, concurrent updates and process restarts.
 8. **Frontend/build checks:** clean install, TypeScript check, production build, then desktop/tablet/mobile checks. Avoid changing visual design unless a functional fix requires it.
@@ -120,12 +122,12 @@ Neon Object Storage is currently reported as enabled/available on the project's 
 
 ## 9. Known issues to address during implementation
 
-- Current `SESSION_SECRET` is generated in memory on each server start; sessions become invalid after restart.
-- Current revoked-token and rate-limit maps are process-local and do not coordinate across instances.
+- Current `SESSION_SECRET` is generated in memory on each server start; replace this with a persistent Render secret. The revised schema now provides durable credential and session records.
+- Current revoked-token and rate-limit maps are process-local; persist session revocations in `admin_sessions` and implement shared rate limiting before production.
 - Current JSON database and Multer upload directory depend on local disk; they are not a durable production data store.
 - The existing Render Blueprint is static-only while the active frontend provider is `api`; it cannot host the Express API as configured. Deployment architecture must be corrected before a functional live launch.
 - The previous SQL draft is Supabase-specific (Auth schema, RLS helpers and Storage policies); it must not be executed on Neon.
 
 ## 10. Safety boundary
 
-This is a proposal for review. No migration has been run, no Neon Auth provisioning has been performed, no storage bucket has been created, no production secret has been requested, and no changes have been made to the primary Neon database or GitHub `main`.
+This is a proposal for review. No migration has been run, no Neon Auth provisioning is not part of this design, no storage bucket has been created, no production secret has been requested, and no changes have been made to the primary Neon database or GitHub `main`.
