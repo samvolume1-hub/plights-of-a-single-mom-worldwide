@@ -1,0 +1,23 @@
+# Dependencies and generated output
+node_modules/
+build/
+dist/
+coverage/
+.vite/
+
+# Local environment and secrets
+.env*
+!.env.example
+
+# Local application data and uploaded media
+data/db.json*
+data/uploads/*
+!data/uploads/.gitkeep
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Operating system / editor files
+.DS_Store
+Thumbs.db
