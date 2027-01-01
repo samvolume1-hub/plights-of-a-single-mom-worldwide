@@ -122,7 +122,7 @@ CREATE TABLE IF NOT EXISTS media_slots (
   recommended_aspect TEXT NOT NULL DEFAULT '',
   is_uploaded BOOLEAN NOT NULL DEFAULT false,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_by TEXT REFERENCES admin_users(auth_subject) ON DELETE SET NULL
+  updated_by TEXT REFERENCES admin_users(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS gallery_items (
@@ -157,7 +157,7 @@ CREATE TABLE IF NOT EXISTS campaign_song (
   audio_asset_id TEXT REFERENCES media_assets(id) ON DELETE SET NULL,
   lyrics TEXT NOT NULL DEFAULT '',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_by TEXT REFERENCES admin_users(auth_subject) ON DELETE SET NULL
+  updated_by TEXT REFERENCES admin_users(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS enquiries (
