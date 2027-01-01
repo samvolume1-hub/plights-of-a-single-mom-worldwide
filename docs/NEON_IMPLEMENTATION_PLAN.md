@@ -131,3 +131,14 @@ Neon Object Storage is currently reported as enabled/available on the project's 
 ## 10. Safety boundary
 
 This is a proposal for review. No migration has been run, no Neon Auth provisioning is not part of this design, no storage bucket has been created, no production secret has been requested, and no changes have been made to the primary Neon database or GitHub `main`.
+## 11. Isolated schema validation — 1 January 2027
+
+- Created Neon child branch `plights-neon-schema-validation` (`br-late-sunset-bgzwltvr`) from the project default branch.
+- Applied `db/neon/migrations/0001_initial_schema.sql` in a single transaction on that child branch only; all 18 SQL statements completed successfully.
+- Verified all nine application tables plus `app_schema_migrations` exist.
+- Inspected every application table's columns, primary keys, foreign keys, unique indexes, check constraints and secondary indexes. The expected definitions are present.
+- Confirmed the migration marker `0001_initial_neon_schema` was recorded.
+- Confirmed Neon Object Storage is enabled on the isolated branch in `eu-central-1`.
+- Re-checked the project's primary/default branch: it still has no application tables. No schema was applied there.
+
+**Scope of this validation:** PostgreSQL DDL/schema validation only. No default content was seeded, no admin account or password was created, no application backend was connected, and no website routes or uploads have been end-to-end tested. The isolated branch is intentionally retained for the next integration stage.
