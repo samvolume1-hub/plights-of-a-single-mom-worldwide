@@ -130,7 +130,7 @@ Neon Object Storage is currently reported as enabled/available on the project's 
 
 ## 10. Safety boundary
 
-This is a proposal for review. No migration has been run, no Neon Auth provisioning is not part of this design, no storage bucket has been created, no production secret has been requested, and no changes have been made to the primary Neon database or GitHub `main`.
+The schema migration and default-content seed have been applied only to the isolated Neon child branch. No Neon Auth provisioning is part of this design. The preview media bucket exists only on that child branch. No production secret has been requested, and the primary Neon database and GitHub `main` remain untouched.
 ## 11. Isolated schema validation — 1 January 2027
 
 - Created Neon child branch `plights-neon-schema-validation` (`br-late-sunset-bgzwltvr`) from the project default branch.
@@ -142,3 +142,16 @@ This is a proposal for review. No migration has been run, no Neon Auth provision
 - Re-checked the project's primary/default branch: it still has no application tables. No schema was applied there.
 
 **Scope of this validation:** PostgreSQL DDL/schema validation only. No default content was seeded, no admin account or password was created, no application backend was connected, and no website routes or uploads have been end-to-end tested. The isolated branch is intentionally retained for the next integration stage.
+
+## 12. Default content seed and preview media bucket — 1 January 2027
+
+- Imported the original `createDefaultDatabase()` defaults from `server.ts` into the isolated Neon child branch using idempotent inserts (`ON CONFLICT DO NOTHING`).
+- Seeded all 9 original media slots with their original URLs, labels, captions, alt text, focal positions, zoom and aspect recommendations.
+- Seeded all 7 original gallery entries with their original IDs, text, crop metadata and display order.
+- Seeded the full original `SiteContent` copy/contact/social record and the original campaign-song metadata.
+- Verified counts: 9 media slots, 7 gallery items, 1 site-content row, 1 campaign-song row. Verified organisation name, tagline, slot IDs and gallery order.
+- Created the `plights-public-media` Neon Object Storage bucket with `public_read` access on the isolated child branch only. It is empty; no files have been uploaded yet.
+- No admin credential, session, enquiry or user data was created. No API route has yet been connected to PostgreSQL or Object Storage.
+- Reconfirmed the seed and bucket operations were scoped to `plights-neon-schema-validation`; the primary/default branch remains unchanged.
+
+**Next implementation work:** add the PostgreSQL driver and S3-compatible storage client with a reproducible lockfile; refactor the Express handlers to use durable repositories and storage while retaining the existing API response shapes; implement owner-controlled first-run administrator bootstrap, persistent sessions and shared rate limiting; then run route/admin regression tests and build checks before creating an isolated Render Web Service preview.
