@@ -1,6 +1,6 @@
 -- Plights of a Single Mom Worldwide
 -- Neon PostgreSQL initial schema
--- Draft for review. Not applied to any Neon branch.
+-- Validated and applied only to the isolated Neon child branch; never apply to primary without explicit approval.
 -- Keep all database credentials server-side; the browser talks to Express only.
 
 BEGIN;
