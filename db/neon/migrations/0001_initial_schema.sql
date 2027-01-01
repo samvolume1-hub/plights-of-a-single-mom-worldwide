@@ -3,6 +3,8 @@
 -- Draft for review. Not applied to any Neon branch.
 -- Keep all database credentials server-side; the browser talks to Express only.
 
+BEGIN;
+
 CREATE TABLE IF NOT EXISTS app_schema_migrations (
   version TEXT PRIMARY KEY,
   applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -14,7 +16,7 @@ CREATE TABLE IF NOT EXISTS admin_users (
   id TEXT PRIMARY KEY,
   email TEXT,
   display_name TEXT NOT NULL DEFAULT '',
-  role TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('admin', 'editor', 'viewer')),
+  role TEXT NOT NULL DEFAULT 'viewer' CHECK (role IN ('admin', 'editor', 'viewer')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -184,3 +186,5 @@ CREATE INDEX IF NOT EXISTS enquiries_status_created_at_idx
 INSERT INTO app_schema_migrations (version)
 VALUES ('0001_initial_neon_schema')
 ON CONFLICT (version) DO NOTHING;
+
+COMMIT;
