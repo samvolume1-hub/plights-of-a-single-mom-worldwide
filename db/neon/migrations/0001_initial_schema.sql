@@ -1,0 +1,159 @@
+-- Plights of a Single Mom Worldwide
+-- Neon PostgreSQL initial schema
+-- Draft for review. Not applied to any Neon branch.
+-- Keep all database credentials server-side; the browser talks to Express only.
+
+CREATE TABLE IF NOT EXISTS app_schema_migrations (
+  version TEXT PRIMARY KEY,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS admin_users (
+  auth_subject TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  display_name TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('admin', 'editor', 'viewer')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS admin_users_email_lower_uq
+  ON admin_users (lower(email));
+
+CREATE TABLE IF NOT EXISTS site_content (
+  id SMALLINT PRIMARY KEY CHECK (id = 1),
+  organization_name TEXT NOT NULL,
+  tagline TEXT NOT NULL DEFAULT '',
+  central_message TEXT NOT NULL DEFAULT '',
+  hero_headline TEXT NOT NULL DEFAULT '',
+  hero_body TEXT NOT NULL DEFAULT '',
+  reality_headline TEXT NOT NULL DEFAULT '',
+  reality_intro TEXT NOT NULL DEFAULT '',
+  about_headline TEXT NOT NULL DEFAULT '',
+  about_intro TEXT NOT NULL DEFAULT '',
+  vision_statement TEXT NOT NULL DEFAULT '',
+  empowerment_headline TEXT NOT NULL DEFAULT '',
+  empowerment_intro TEXT NOT NULL DEFAULT '',
+  global_headline TEXT NOT NULL DEFAULT '',
+  global_intro TEXT NOT NULL DEFAULT '',
+  gallery_headline TEXT NOT NULL DEFAULT '',
+  gallery_intro TEXT NOT NULL DEFAULT '',
+  get_involved_headline TEXT NOT NULL DEFAULT '',
+  get_involved_intro TEXT NOT NULL DEFAULT '',
+  final_headline TEXT NOT NULL DEFAULT '',
+  final_body TEXT NOT NULL DEFAULT '',
+  final_closing TEXT NOT NULL DEFAULT '',
+  footer_description TEXT NOT NULL DEFAULT '',
+  contact_email TEXT NOT NULL DEFAULT '',
+  contact_phone TEXT NOT NULL DEFAULT '',
+  contact_address TEXT NOT NULL DEFAULT '',
+  registration_details TEXT NOT NULL DEFAULT '',
+  copyright_text TEXT NOT NULL DEFAULT '',
+  social_instagram TEXT NOT NULL DEFAULT '',
+  social_facebook TEXT NOT NULL DEFAULT '',
+  social_royalty_facebook TEXT NOT NULL DEFAULT '',
+  social_youtube TEXT NOT NULL DEFAULT '',
+  social_x TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_by TEXT REFERENCES admin_users(auth_subject) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS media_assets (
+  id TEXT PRIMARY KEY,
+  bucket_name TEXT NOT NULL,
+  object_key TEXT NOT NULL,
+  media_kind TEXT NOT NULL CHECK (media_kind IN ('image', 'audio')),
+  mime_type TEXT NOT NULL,
+  original_file_name TEXT NOT NULL DEFAULT '',
+  byte_size BIGINT NOT NULL CHECK (byte_size > 0),
+  checksum_sha256 TEXT,
+  uploaded_by TEXT REFERENCES admin_users(auth_subject) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (bucket_name, object_key)
+);
+CREATE INDEX IF NOT EXISTS media_assets_created_at_idx
+  ON media_assets (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS media_slots (
+  id TEXT PRIMARY KEY CHECK (
+    id IN (
+      'logo_primary', 'logo_monochrome', 'hero_bg', 'reality_main',
+      'about_feature', 'empowerment_bg', 'global_bg', 'campaign_art', 'final_bg'
+    )
+  ),
+  label TEXT NOT NULL,
+  section TEXT NOT NULL,
+  url TEXT NOT NULL,
+  default_url TEXT NOT NULL,
+  storage_key TEXT,
+  asset_id TEXT REFERENCES media_assets(id) ON DELETE SET NULL,
+  title TEXT NOT NULL DEFAULT '',
+  caption TEXT NOT NULL DEFAULT '',
+  alt TEXT NOT NULL DEFAULT '',
+  focal_x NUMERIC(5,2) NOT NULL DEFAULT 50 CHECK (focal_x BETWEEN 0 AND 100),
+  focal_y NUMERIC(5,2) NOT NULL DEFAULT 50 CHECK (focal_y BETWEEN 0 AND 100),
+  zoom NUMERIC(5,2) NOT NULL DEFAULT 100 CHECK (zoom BETWEEN 100 AND 160),
+  recommended_aspect TEXT NOT NULL DEFAULT '',
+  is_uploaded BOOLEAN NOT NULL DEFAULT false,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_by TEXT REFERENCES admin_users(auth_subject) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS gallery_items (
+  id TEXT PRIMARY KEY,
+  url TEXT NOT NULL,
+  storage_key TEXT,
+  asset_id TEXT REFERENCES media_assets(id) ON DELETE SET NULL,
+  title TEXT NOT NULL DEFAULT '',
+  caption TEXT NOT NULL DEFAULT '',
+  alt TEXT NOT NULL DEFAULT '',
+  focal_x NUMERIC(5,2) NOT NULL DEFAULT 50 CHECK (focal_x BETWEEN 0 AND 100),
+  focal_y NUMERIC(5,2) NOT NULL DEFAULT 50 CHECK (focal_y BETWEEN 0 AND 100),
+  zoom NUMERIC(5,2) NOT NULL DEFAULT 100 CHECK (zoom BETWEEN 100 AND 160),
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_default BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_by TEXT REFERENCES admin_users(auth_subject) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS gallery_items_sort_idx
+  ON gallery_items (sort_order ASC, created_at ASC);
+
+CREATE TABLE IF NOT EXISTS campaign_song (
+  id SMALLINT PRIMARY KEY CHECK (id = 1),
+  title TEXT NOT NULL DEFAULT '',
+  artist TEXT NOT NULL DEFAULT '',
+  subtitle TEXT NOT NULL DEFAULT '',
+  tagline TEXT NOT NULL DEFAULT '',
+  audio_url TEXT NOT NULL DEFAULT '',
+  audio_file_name TEXT NOT NULL DEFAULT '',
+  audio_storage_key TEXT,
+  audio_asset_id TEXT REFERENCES media_assets(id) ON DELETE SET NULL,
+  lyrics TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_by TEXT REFERENCES admin_users(auth_subject) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS enquiries (
+  id TEXT PRIMARY KEY,
+  reference_id TEXT NOT NULL UNIQUE,
+  full_name TEXT NOT NULL CHECK (char_length(trim(full_name)) BETWEEN 2 AND 120),
+  email TEXT NOT NULL CHECK (char_length(trim(email)) BETWEEN 5 AND 254),
+  country TEXT NOT NULL CHECK (char_length(trim(country)) BETWEEN 2 AND 100),
+  organisation TEXT NOT NULL DEFAULT '' CHECK (char_length(organisation) <= 160),
+  interest TEXT NOT NULL CHECK (char_length(interest) BETWEEN 1 AND 120),
+  message TEXT NOT NULL CHECK (char_length(trim(message)) BETWEEN 10 AND 4000),
+  consent BOOLEAN NOT NULL CHECK (consent = true),
+  status TEXT NOT NULL DEFAULT 'new'
+    CHECK (status IN ('new', 'reviewed', 'responded', 'archived')),
+  notes TEXT NOT NULL DEFAULT '' CHECK (char_length(notes) <= 2000),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS enquiries_created_at_idx
+  ON enquiries (created_at DESC);
+CREATE INDEX IF NOT EXISTS enquiries_status_created_at_idx
+  ON enquiries (status, created_at DESC);
+
+INSERT INTO app_schema_migrations (version)
+VALUES ('0001_initial_neon_schema')
+ON CONFLICT (version) DO NOTHING;
