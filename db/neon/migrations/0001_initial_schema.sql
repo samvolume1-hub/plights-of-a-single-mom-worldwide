@@ -8,16 +8,43 @@ CREATE TABLE IF NOT EXISTS app_schema_migrations (
   applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- The current website's first-run setup accepts a password, not an email.
+-- Keep email optional so the existing administrator setup UX does not change.
 CREATE TABLE IF NOT EXISTS admin_users (
-  auth_subject TEXT PRIMARY KEY,
-  email TEXT NOT NULL,
+  id TEXT PRIMARY KEY,
+  email TEXT,
   display_name TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('admin', 'editor', 'viewer')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS admin_users_email_lower_uq
-  ON admin_users (lower(email));
+  ON admin_users (lower(email)) WHERE email IS NOT NULL;
+
+-- Store the existing scrypt password hash, never a plaintext password.
+-- The singleton row preserves the current single-administrator setup flow.
+CREATE TABLE IF NOT EXISTS admin_credentials (
+  id SMALLINT PRIMARY KEY CHECK (id = 1),
+  admin_user_id TEXT NOT NULL UNIQUE REFERENCES admin_users(id) ON DELETE CASCADE,
+  password_hash TEXT NOT NULL,
+  password_changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Persist session IDs so login survives a Render restart and logout/password
+-- changes can revoke sessions across processes. The bearer token itself is
+-- never stored here; Express stores its signed jti and expiry.
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  session_id UUID PRIMARY KEY,
+  admin_user_id TEXT NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
+  CHECK (expires_at > created_at)
+);
+CREATE INDEX IF NOT EXISTS admin_sessions_active_idx
+  ON admin_sessions (admin_user_id, expires_at DESC)
+  WHERE revoked_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS site_content (
   id SMALLINT PRIMARY KEY CHECK (id = 1),
@@ -54,7 +81,7 @@ CREATE TABLE IF NOT EXISTS site_content (
   social_youtube TEXT NOT NULL DEFAULT '',
   social_x TEXT NOT NULL DEFAULT '',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_by TEXT REFERENCES admin_users(auth_subject) ON DELETE SET NULL
+  updated_by TEXT REFERENCES admin_users(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS media_assets (
@@ -66,7 +93,7 @@ CREATE TABLE IF NOT EXISTS media_assets (
   original_file_name TEXT NOT NULL DEFAULT '',
   byte_size BIGINT NOT NULL CHECK (byte_size > 0),
   checksum_sha256 TEXT,
-  uploaded_by TEXT REFERENCES admin_users(auth_subject) ON DELETE SET NULL,
+  uploaded_by TEXT REFERENCES admin_users(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (bucket_name, object_key)
 );
@@ -113,7 +140,7 @@ CREATE TABLE IF NOT EXISTS gallery_items (
   is_default BOOLEAN NOT NULL DEFAULT false,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  created_by TEXT REFERENCES admin_users(auth_subject) ON DELETE SET NULL
+  created_by TEXT REFERENCES admin_users(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS gallery_items_sort_idx
   ON gallery_items (sort_order ASC, created_at ASC);
