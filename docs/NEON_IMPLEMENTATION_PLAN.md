@@ -1,6 +1,6 @@
 # Neon implementation plan — Plights of a Single Mom Worldwide
 
-**Status:** reviewed implementation proposal; no database migration applied and no application code changed by this document.
+**Status:** schema validated and original defaults seeded on an isolated Neon child branch; Express/PostgreSQL/Object Storage application integration remains in progress.
 
 ## 1. Existing functionality to preserve
 
@@ -69,7 +69,7 @@ This preserves the existing single-admin console experience without adding a new
 
 ## 5. Media storage decision
 
-Neon Object Storage is currently reported as enabled/available on the project's main branch in region `eu-central-1`. Use separate logical prefixes within a bucket (or separate buckets if supported at no added cost) for images and audio.
+Neon Object Storage is enabled on the isolated validation branch in region `eu-central-1`. The `plights-public-media` public-read bucket has been created on that child branch only; use separate logical prefixes for images and campaign audio.
 
 - Preserve the currently accepted image formats and upload limits until compatibility tests justify a change.
 - Preserve accepted campaign audio formats and the current audio Range-request/scrubbing behaviour.
@@ -141,7 +141,7 @@ The schema migration and default-content seed have been applied only to the isol
 - Confirmed Neon Object Storage is enabled on the isolated branch in `eu-central-1`.
 - Re-checked the project's primary/default branch: it still has no application tables. No schema was applied there.
 
-**Scope of this validation:** PostgreSQL DDL/schema validation only. No default content was seeded, no admin account or password was created, no application backend was connected, and no website routes or uploads have been end-to-end tested. The isolated branch is intentionally retained for the next integration stage.
+**Scope of this validation:** this section records the DDL/schema validation completed at that stage. The subsequent default-content seed and bucket creation are recorded in section 12. No admin account or password was created, no application backend was connected, and no website routes or uploads have been end-to-end tested. The isolated branch is intentionally retained for the next integration stage.
 
 ## 12. Default content seed and preview media bucket — 1 January 2027
 
