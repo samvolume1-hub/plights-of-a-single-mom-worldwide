@@ -1,0 +1,55 @@
+# Render Blueprint configuration for Plights of a Single Mom Worldwide.
+#
+# TARGET DEPLOYMENT ARCHITECTURE:
+#   GitHub repository -> Render Static Site -> production website
+#
+# IMPORTANT:
+#   This Blueprint deploys the static Vite frontend (`dist/`) directly.
+#   Dynamic backend features (Admin Console edits, image/audio uploads, and
+#   enquiry persistence) require connecting Supabase (see
+#   `docs/DATABASE_INTEGRATION.md` and `docs/DEPLOYMENT.md`) and setting
+#   `VITE_DATA_PROVIDER=supabase` with your project's public URL and
+#   publishable key in the Render dashboard.
+#
+#   If you need to run the current local Express server (`server.ts`) before
+#   migrating to Supabase, deploy a Render Web Service instead (see
+#   `docs/DEPLOYMENT.md` — "Interim Express Web Service").
+
+services:
+  - type: web
+    name: plights-single-mom-worldwide
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    pullRequestPreviewsEnabled: false
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: SAMEORIGIN
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=()
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_DATA_PROVIDER
+        value: api
+      - key: VITE_APP_URL
+        sync: false
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false
